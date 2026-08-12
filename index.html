@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghostty Theme Selector</title>
+<style>
+  :root {
+    --ui-bg: #0d1017;
+    --ui-panel: #151a23;
+    --ui-border: #262d3a;
+    --ui-fg: #dce3ee;
+    --ui-dim: #8a93a5;
+    --ui-accent: #4f9cf7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--ui-bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--ui-border);
+    padding: 14px 22px;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  }
+  header h1 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  header h1 span { color: var(--ui-accent); }
+  #search {
+    flex: 1; min-width: 180px; max-width: 340px;
+    background: var(--ui-panel); border: 1px solid var(--ui-border);
+    border-radius: 8px; padding: 8px 12px; color: var(--ui-fg); font-size: 14px;
+    outline: none;
+  }
+  #search:focus { border-color: var(--ui-accent); }
+  .tabs { display: flex; gap: 4px; background: var(--ui-panel); border: 1px solid var(--ui-border); border-radius: 8px; padding: 3px; }
+  .tabs button {
+    background: none; border: 0; color: var(--ui-dim); font-size: 13px;
+    padding: 5px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .tabs button.on { background: var(--ui-accent); color: #fff; }
+  #stats { font-size: 13px; color: var(--ui-dim); }
+  #currentBadge {
+    font-size: 13px; color: var(--ui-fg);
+    background: var(--ui-panel); border: 1px solid var(--ui-border);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer;
+    max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #currentBadge b { color: var(--ui-accent); }
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 18px; padding: 22px;
+  }
+  .card {
+    border: 1px solid var(--ui-border); border-radius: 12px; overflow: hidden;
+    background: var(--ui-panel);
+    transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  .card:hover { transform: translateY(-2px); border-color: #3a4557; }
+  .card.current { border-color: var(--ui-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 45%, transparent); }
+  .term { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.55; }
+  .termbar {
+    display: flex; align-items: center; gap: 6px; padding: 7px 10px;
+    border-bottom: 1px solid rgba(128,128,128,.25);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; } .dot.y { background: #febc2e; } .dot.g { background: #28c840; }
+  .termbar .title { margin-left: 6px; font-size: 11px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .termbody { padding: 10px 12px 12px; }
+  .row { white-space: nowrap; overflow: hidden; }
+  .cursorblock { display: inline-block; width: 7px; height: 13px; vertical-align: text-bottom; margin-left: 2px; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .sel { padding: 0 3px; border-radius: 2px; }
+  .swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 8px 0 2px; }
+  .sw {
+    height: 16px; border-radius: 3px; border: 1px solid rgba(128,128,128,.35);
+    position: relative; cursor: default;
+    font-size: 8px; display: flex; align-items: center; justify-content: center;
+  }
+  .cardfoot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; border-top: 1px solid var(--ui-border);
+  }
+  .cardfoot .name { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cardfoot .meta { font-size: 11px; color: var(--ui-dim); margin-top: 2px; }
+  .applyBtn {
+    flex-shrink: 0; background: var(--ui-accent); color: #fff; border: 0;
+    border-radius: 7px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .applyBtn:hover { filter: brightness(1.12); }
+  .applyBtn:disabled { background: var(--ui-border); color: var(--ui-dim); cursor: default; }
+  #toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(120%);
+    background: #1c2432; border: 1px solid var(--ui-accent); color: var(--ui-fg);
+    padding: 12px 20px; border-radius: 10px; font-size: 14px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.5);
+    transition: transform .25s ease; z-index: 100; max-width: 90vw;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast kbd {
+    background: #0d1017; border: 1px solid var(--ui-border); border-radius: 4px;
+    padding: 1px 6px; font-family: inherit; font-size: 13px;
+  }
+  #empty { text-align: center; color: var(--ui-dim); padding: 60px 0; font-size: 15px; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>👻 Ghostty <span>Theme Selector</span></h1>
+  <input id="search" type="search" placeholder="테마 검색…  ( / 로 포커스)">
+  <div class="tabs" id="tabs">
+    <button data-f="all" class="on">전체</button>
+    <button data-f="dark">다크</button>
+    <button data-f="light">라이트</button>
+  </div>
+  <div id="stats"></div>
+  <div id="currentBadge" title="현재 테마로 스크롤"></div>
+</header>
+
+<div id="grid"></div>
+<div id="empty">검색 결과가 없습니다</div>
+<div id="toast"></div>
+
+<script>
+let ALL = [];
+let CURRENT = null;
+let CONFIG_PATH = "";
+let filter = "all";
+let query = "";
+
+const $grid = document.getElementById("grid");
+const $stats = document.getElementById("stats");
+const $badge = document.getElementById("currentBadge");
+const $empty = document.getElementById("empty");
+const $toast = document.getElementById("toast");
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                  .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function luminance(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return 0;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+function isLight(t) { return luminance(t.background) > 0.5; }
+
+// 팔레트 기본값 (테마 파일에 일부 색이 빠져 있을 때 대비)
+const FALLBACK = ["#000000","#cc0000","#4e9a06","#c4a000","#3465a4","#75507b","#06989a","#d3d7cf",
+                  "#555753","#ef2929","#8ae234","#fce94f","#729fcf","#ad7fa8","#34e2e2","#eeeeec"];
+
+function pal(t, i) { return (t.palette && t.palette[String(i)]) || FALLBACK[i]; }
+
+function cardHTML(t) {
+  const bg = t.background || "#1e1e1e";
+  const fg = t.foreground || "#d0d0d0";
+  const selBg = t["selection-background"] || pal(t, 8);
+  const selFg = t["selection-foreground"] || fg;
+  const cursor = t["cursor-color"] || fg;
+  const light = isLight(t);
+  const p = i => pal(t, i);
+  const name = esc(t.name);
+
+  let swatches = "";
+  for (let i = 0; i < 16; i++) {
+    swatches += `<div class="sw" style="background:${p(i)}" title="palette ${i} — ${p(i)}"></div>`;
+  }
+
+  return `
+  <div class="card${t.name === CURRENT ? " current" : ""}" data-name="${name}">
+    <div class="term" style="background:${bg};color:${fg}">
+      <div class="termbar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="title">${name}</span>
+      </div>
+      <div class="termbody">
+        <div class="row"><span style="color:${p(2)}">➜</span> <span style="color:${p(6)}">~/dev</span> <span style="color:${p(4)}">git:(</span><span style="color:${p(1)}">main</span><span style="color:${p(4)}">)</span> <span style="color:${p(3)}">✗</span></div>
+        <div class="row">$ ghostty <span style="color:${p(5)}">--theme</span> <span style="color:${p(2)}">"${name}"</span><span class="cursorblock" style="background:${cursor}"></span></div>
+        <div class="row"><span style="color:${p(9)}">error</span> <span style="color:${p(11)}">warn</span> <span style="color:${p(10)}">ok</span> <span style="color:${p(12)}">info</span> <span style="color:${p(13)}">debug</span> <span style="color:${p(14)}">trace</span></div>
+        <div class="swatches">${swatches}</div>
+        <div class="row" style="margin-top:6px"><span style="color:${p(8)}"># fg/bg</span> <span>normal</span> <span class="sel" style="background:${selBg};color:${selFg}">selected text</span></div>
+      </div>
+    </div>
+    <div class="cardfoot">
+      <div style="min-width:0">
+        <div class="name">${name}</div>
+        <div class="meta">${light ? "☀️ 라이트" : "🌙 다크"} · ${esc(bg)} / ${esc(fg)}</div>
+      </div>
+      <button class="applyBtn"${t.name === CURRENT ? " disabled" : ""}>${t.name === CURRENT ? "적용됨" : "적용"}</button>
+    </div>
+  </div>`;
+}
+
+function visibleThemes() {
+  const q = query.trim().toLowerCase();
+  return ALL.filter(t => {
+    if (filter === "dark" && isLight(t)) return false;
+    if (filter === "light" && !isLight(t)) return false;
+    if (q && !t.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function render() {
+  const list = visibleThemes();
+  $grid.innerHTML = list.map(cardHTML).join("");
+  $empty.style.display = list.length ? "none" : "block";
+  $stats.textContent = `${list.length} / ${ALL.length}개 테마`;
+  $badge.innerHTML = CURRENT
+    ? `현재 테마: <b>${esc(CURRENT)}</b>`
+    : `현재 테마: <b>설정 안 됨</b>`;
+}
+
+async function apply(name) {
+  const res = await fetch("/api/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ theme: name }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    showToast(`❌ 적용 실패: ${data.error || res.status}`);
+    return;
+  }
+  CURRENT = name;
+  render();
+  showToast(`✅ <b>${esc(name)}</b> 적용 완료 — Ghostty에서 <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd> 를 눌러 리로드하세요`);
+}
+
+let toastTimer;
+function showToast(html) {
+  $toast.innerHTML = html;
+  $toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $toast.classList.remove("show"), 4500);
+}
+
+$grid.addEventListener("click", e => {
+  const btn = e.target.closest(".applyBtn");
+  if (!btn || btn.disabled) return;
+  apply(btn.closest(".card").dataset.name);
+});
+
+document.getElementById("search").addEventListener("input", e => {
+  query = e.target.value;
+  render();
+});
+
+document.getElementById("tabs").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  filter = btn.dataset.f;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b === btn));
+  render();
+});
+
+$badge.addEventListener("click", () => {
+  const el = document.querySelector(".card.current");
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.id !== "search") {
+    e.preventDefault();
+    document.getElementById("search").focus();
+  }
+});
+
+(async function init() {
+  const res = await fetch("/api/themes");
+  const data = await res.json();
+  ALL = data.themes;
+  CURRENT = data.current;
+  CONFIG_PATH = data.config_path;
+  $badge.title = `config: ${CONFIG_PATH}\n클릭하면 현재 테마로 스크롤`;
+  render();
+})();
+</script>
+</body>
+</html>
